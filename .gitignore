@@ -3,9 +3,7 @@ __pycache__/
 *.pyc
 
 # Output files
-*.bin
 *.out
-*.txt
 
 # Editors
 .vscode/
