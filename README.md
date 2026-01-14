@@ -90,6 +90,6 @@ Execute the binary instructions and generate execution trace.
 
 ## Author
 
-Faizan Chaudhry
+Faizan Chaudhry  
 Indraprastha Institute of Information Technology Delhi, IIITD
 
