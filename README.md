@@ -21,6 +21,7 @@ CPU execution flow, and system-level programming concepts.
 ---
 
 ## Project Structure
+```
 
 riscv-assembler-simulator/
 ├── assembler.py
@@ -34,7 +35,7 @@ riscv-assembler-simulator/
 └── docs/
 └── design.md
 
-
+```
 ---
 
 ## Instruction Set Supported
