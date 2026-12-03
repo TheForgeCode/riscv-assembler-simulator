@@ -1,75 +1,11 @@
-# Design and Architecture
+# Design and architecture
 
-## Overview
+The assembler and simulator use a common zero-based byte address space for code. A text machine word maps to its index times four. Code is immutable within a session. Data memory is a separate sparse dictionary that stores aligned 32-bit words. Register values are stored as unsigned bit patterns. Signed operations interpret those bits as two's complement when needed.
 
-This project consists of two major components:
-1. An assembler that translates RISC-V assembly instructions into binary machine code
-2. A simulator that executes the binary instructions and models CPU behavior
+The assembler uses one encoder per instruction format. Its first pass strips comments, validates and records labels, and collects source lines with instruction addresses. The second pass encodes those same instructions, computing a label's displacement relative to the instruction's PC. The saved line numbers let encoding errors point back to the original source. Complete encoding precedes opening the output file.
 
-The design follows a clear separation between instruction encoding and execution.
+The assembler's instruction table supplies opcode and function matches for the shared decoder. The decoder reconstructs immediate fields and rejects unsupported combinations. The disassembler formats the decoded instruction with numeric operands. The simulator uses the same decoded fields to evaluate an instruction.
 
----
+A simulator session owns code, registers, memory, PC, counters and status. Each successful step computes the result and validates alignment before committing register and memory changes. A transfer to an aligned address outside the program executes and then reports an unavailable next fetch. Batch simulation writes each completed step to the trace as it runs. Halt markers produce a trace row without incrementing the instruction counters.
 
-## Assembler Design
-
-### Parsing
-- Input assembly code is processed line by line
-- Comments are removed using regular expressions
-- Labels are detected and stored in a symbol table
-
-### Symbol Table
-- Maps labels to instruction addresses
-- Enables branch and jump target resolution
-
-### Instruction Encoding
-Each instruction format is encoded according to the RISC-V specification:
-- R-Type: funct7 | rs2 | rs1 | funct3 | rd | opcode
-- I-Type: imm | rs1 | funct3 | rd | opcode
-- S-Type: imm[11:5] | rs2 | rs1 | funct3 | imm[4:0] | opcode
-- B-Type and J-Type use split immediate fields
-
----
-
-## Simulator Design
-
-### Instruction Fetch
-- Instructions are fetched using the program counter
-- Program counter increments by 4 unless modified by control flow
-
-### Decode and Execute
-- Opcode determines instruction type
-- Helper functions parse instruction fields
-- Execution updates registers and memory
-
-### Register File
-- 32 general-purpose registers
-- Register x0 is hardwired to zero
-
-### Memory Model
-- Word-addressable memory
-- Address range starts from 0x00010000
-
----
-
-## Halting Condition
-
-The simulator halts execution when a branch instruction with zero offset is encountered.
-This provides a simple and explicit termination mechanism.
-
----
-
-## Design Rationale
-
-- Emphasis on clarity over optimization
-- Instruction-level simulation for educational transparency
-- Modular structure for easy extension
-
----
-
-## Possible Extensions
-
-- Support for additional RISC-V instructions
-- Pipelined execution simulation
-- ELF file input support
-- Improved memory abstraction
-
+The debugger holds a reference to that session plus a set of breakpoints and the address of the last breakpoint pause. The pause address gives the next continue command a one-instruction bypass. Inspection reads simulator state directly. Reset restores the session's initial state, then clears the last pause so breakpoints can trigger again immediately.

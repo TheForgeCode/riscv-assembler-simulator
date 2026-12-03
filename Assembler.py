@@ -1,6 +1,6 @@
 import sys
 import re
-from typing import Dict, Optional
+from typing import Dict, Iterable, Optional
 
 INSTRUCTION_FORMATS = {
     "R": {
@@ -88,13 +88,8 @@ class Assembler:
         if not line:
             return None
 
-        if ':' in line:
-            label = line.split(':')[0].strip()
-            self.symbol_table[label] = self.program_counter
-            line = line.split(':', 1)[1].strip()
-            if not line:
-                return None
-
+        if re.search(r",\s*(,|$)|^[^\s,]+\s*,", line):
+            raise ValueError(f"Error on line {self.line_number}: misplaced comma")
         parts = re.split(r'[,\s]+', line.strip())
         opcode = parts[0].lower()
         operands = parts[1:]
@@ -112,8 +107,8 @@ class Assembler:
                 return self.encode_j_type(opcode, operands)
             else:
                 raise ValueError(f"Unknown instruction: {opcode}")
-        except Exception as e:
-            raise ValueError(f"Error on line {self.line_number}: {str(e)}")
+        except ValueError as e:
+            raise ValueError(f"Error on line {self.line_number}: {str(e)}") from e
 
     def encode_r_type(self, opcode: str, operands: list) -> str:
         if len(operands) != 3:
@@ -137,7 +132,7 @@ class Assembler:
         if opcode == "lw":
             if len(operands) != 2:
                 raise ValueError(f"Invalid lw instruction format")
-            match = re.match(r"(-?\d+)\((\w+)\)", operands[1])
+            match = re.fullmatch(r"(-?\d+)\((\w+)\)", operands[1])
             if not match:
                 raise ValueError(f"Invalid lw instruction format")
             imm = int(match.group(1))
@@ -166,7 +161,7 @@ class Assembler:
             raise ValueError(f"S-type instruction {opcode} requires 2 operands")
             
         rs2 = register_to_number(operands[0])
-        match = re.match(r"(-?\d+)\((\w+)\)", operands[1])
+        match = re.fullmatch(r"(-?\d+)\((\w+)\)", operands[1])
         if not match:
             raise ValueError(f"Invalid memory access format")
             
@@ -197,7 +192,7 @@ class Assembler:
         if operands[2] in self.symbol_table:
             offset = self.symbol_table[operands[2]] - self.program_counter
         else:
-            offset = int(operands[2])
+            offset = self.numeric_offset(operands[2])
             
         if offset % 2 != 0:
             raise ValueError(f"Branch offset must be even")
@@ -231,7 +226,7 @@ class Assembler:
         if operands[1] in self.symbol_table:
             offset = self.symbol_table[operands[1]] - self.program_counter
         else:
-            offset = int(operands[1])
+            offset = self.numeric_offset(operands[1])
             
         if offset % 2 != 0:
             raise ValueError(f"Jump offset must be even")
@@ -253,38 +248,56 @@ class Assembler:
                 f"{to_binary(rd, 5)}"
                 f"{to_binary(op, 7)}")
 
-    def assemble(self, input_file: str, output_file: str) -> None:
+    @staticmethod
+    def numeric_offset(token: str) -> int:
+        try:
+            return int(token)
+        except ValueError as exc:
+            raise ValueError(f"Undefined label or invalid offset: {token}") from exc
+
+    def assemble_lines(self, source: Iterable[str]) -> list[str]:
+        """Resolve all labels before encoding any instruction."""
+        self.symbol_table.clear()
         self.program_counter = 0
-        self.line_number = 0
-        with open(input_file, 'r') as f:
-            for line in f:
-                self.line_number += 1
-                line = line.strip()
-                if ':' in line:
-                    label = line.split(':')[0].strip()
-                    self.symbol_table[label] = self.program_counter
-                if line and not line.endswith(':'):
-                    self.program_counter += 4
+        instructions = []
+        for number, raw in enumerate(source, 1):
+            line = raw.partition("#")[0].strip()
+            label, colon, rest = line.partition(":")
+            if colon:
+                label = label.strip()
+                if not re.fullmatch(r"[A-Za-z_.$][\w.$]*", label):
+                    raise ValueError(f"Error on line {number}: invalid label {label!r}")
+                if label in self.symbol_table:
+                    raise ValueError(f"Error on line {number}: duplicate label {label}")
+                self.symbol_table[label] = self.program_counter
+                line = rest.strip()
+            if line:
+                instructions.append((number, line))
+                self.program_counter += 4
 
         self.program_counter = 0
-        self.line_number = 0
-        with open(input_file, 'r') as f, open(output_file, 'w') as out:
-            for line in f:
-                self.line_number += 1
-                binary = self.process_line(line)
-                if binary:
-                    out.write(f"{binary}\n")
-                    self.program_counter += 4
+        words = []
+        for self.line_number, line in instructions:
+            words.append(self.process_line(line))
+            self.program_counter += 4
+        return words
+
+    def assemble(self, input_file: str, output_file: str) -> None:
+        with open(input_file, encoding="utf-8") as source:
+            words = self.assemble_lines(source)
+        with open(output_file, "w", encoding="utf-8") as output:
+            output.writelines(word + "\n" for word in words)
+
 
 def main():
     if len(sys.argv) != 3:
-        print("Usage: python assembler.py <input_file> <output_file>")
+        print("Usage: python3 Assembler.py <input_file> <output_file>")
         sys.exit(1)
     
     try:
         assembler = Assembler()
         assembler.assemble(sys.argv[1], sys.argv[2])
-    except Exception as e:
+    except (ValueError, OSError) as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)
 

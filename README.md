@@ -1,95 +1,88 @@
-# RISC-V Assembler and Simulator
+# RISC-V Assembly Toolchain and Interactive Simulator
 
-A Python-based assembler and instruction-level simulator for a subset of the RISC-V ISA.
-The assembler converts RISC-V assembly code into 32-bit binary machine instructions,
-which are then executed by a simulator that models register and memory behavior.
+A Python assembler, disassembler and instruction-level simulator for 18 RV32I instructions. It includes an interactive terminal debugger, address breakpoints, batch execution traces and dynamic instruction statistics.
 
-This project demonstrates low-level understanding of instruction encoding,
-CPU execution flow, and system-level programming concepts.
+## Quick start
 
----
+Requires Python 3.10 or newer. Run from the repository root. The Python standard library supplies all runtime and test dependencies.
 
-## Features
-
-- Supports RISC-V R, I, S, B, and J instruction formats
-- Label resolution using a symbol table
-- Instruction encoding into 32-bit binary format
-- Instruction-level simulation with program counter tracking
-- Register file and memory state tracing
-- Generates execution trace and memory dump
-
----
-
-## Project Structure
+```bash
+python3 main.py assemble examples/loop.asm /tmp/loop.bin
+python3 main.py disassemble /tmp/loop.bin
+python3 main.py simulate /tmp/loop.bin /tmp/loop.trace --stats
+python3 main.py debug /tmp/loop.bin
+python3 -m unittest discover -s tests -v
 ```
 
-riscv-assembler-simulator/
-├── assembler.py
-├── simulator.py
-├── README.md
-├── .gitignore
-├── examples/
-│ ├── input.asm
-│ ├── output.bin
-│ └── trace.txt
-└── docs/
-└── design.md
+You can also run the assembler and simulator directly.
 
+```bash
+python3 Assembler.py examples/input.asm /tmp/input.bin
+python3 Simulator.py /tmp/input.bin /tmp/input.trace
 ```
----
 
-## Instruction Set Supported
+The assembler emits one 32-character binary word per line. The simulator, disassembler and debugger accept that text or hexadecimal words, either eight unprefixed digits or one to eight digits after `0x`. Blank lines are ignored. Use `main.py COMMAND --help` for argument details. The disassembler prints the address, hexadecimal word and normalized assembly, with signed byte offsets for branches and direct jumps. It annotates valid-width unsupported words. The simulator stops on an unsupported instruction.
 
-### R-Type
-- add, sub, and, or, xor
-- slt, srl
+## Supported instructions
 
-### I-Type
-- addi, lw, jalr
+| Form | Instructions |
+|---|---|
+| R | `add sub and or xor slt srl` |
+| I | `addi lw jalr` |
+| S | `sw` |
+| B | `beq bne blt bge bltu bgeu` |
+| J | `jal` |
 
-### S-Type
-- sw
+Use `x0` through `x31` or ABI aliases. Assembly immediates are decimal. Use `lw rd, offset(rs1)`, `sw rs2, offset(rs1)` and `jalr rd, rs1, immediate`. Branches and `jal` accept labels or signed offsets from the instruction's own PC. Use `#` for comments. See the [instruction reference](docs/instruction_reference.md) for ranges and semantics.
 
-### B-Type
-- beq, bne, blt, bge
+## Architecture
 
-### J-Type
-- jal
+```mermaid
+flowchart TD
+    SRC["Assembly source"] --> ASM["Two-pass assembler"]
+    ASM --> WORDS["Text machine words"]
+    WORDS --> DEC["Shared decoder"]
+    DEC --> DIS["Disassembly listing"]
+    DEC --> SIM["Simulator step"]
+    SIM --> STATE["PC, registers and memory"]
+    SIM --> STAT["Execution statistics"]
+    DBG["Debugger and breakpoints"] --> SIM
+    DBG --> STATE
+    STAT --> DBG
+```
 
----
+`Assembler.py` handles assembly, `isa.py` word loading and decoding, `Simulator.py` execution and statistics, `debugger.py` commands, and `main.py` CLI dispatch. The [design notes](docs/design.md) explain execution and state ownership.
 
-## How to Run
+## Debugger
 
-### Step 1: Assemble
-Convert assembly code into binary machine code.
+| Command | Behavior |
+|---|---|
+| `step [N]`, `s [N]` | Execute the current instruction, including at a breakpoint. For additional steps, stop before another breakpoint. |
+| `continue`, `c` | Run to a breakpoint or execution stop. After a breakpoint pause, bypass that address once. A loop can hit it again. |
+| `break ADDRESS`, `breakpoints` | Add a breakpoint or list breakpoints. Adding the same address twice is harmless. |
+| `delete ADDRESS`, `clear` | Remove one breakpoint or all breakpoints. |
+| `registers`, `regs`, `register NAME` | Show all register bit patterns or one named register. |
+| `memory ADDRESS [COUNT]` | Show up to 256 consecutive aligned 4-byte words. |
+| `pc`, `instruction` or `inst`, `disassemble` | Inspect the PC, current instruction or whole program. |
+| `stats`, `reset` | Print statistics or reset execution and counters while retaining breakpoints. |
+| `help [COMMAND]`, `quit` or `q` | Show help or leave the debugger. EOF also exits. |
 
+Addresses accept decimal or `0x` hexadecimal. Breakpoint addresses must identify loaded instructions. Ctrl-C returns to the prompt with the current state.
 
-### Step 2: Simulate
-Execute the binary instructions and generate execution trace.
+## Execution model
 
+- Instructions start at byte address zero. Each sequential instruction advances four bytes. Trace rows contain the resulting PC and all 32 registers as `0b` plus 32 digits.
+- By default, `x2` starts at 380 and a **taken** zero-offset conditional branch stops at its own address as a halt marker. The trace includes its state, and execution statistics exclude it. With `--standard`, registers start at zero and that branch follows ordinary branch semantics.
+- Sparse aligned word memory accepts any 32-bit word address and returns zero for unwritten words. The trace dump shows 32 words at `0x00010000` through `0x0001007C`. Debugger inspection covers the full modeled word range.
+- Linear fall-through completes execution. Invalid or unsupported instructions, misaligned targets, and transfers outside the loaded program report errors. The default instruction budget is 100,000. Set `--limit N` on simulation or debugger startup. A stopped session remains inspectable and can be reset.
+- Statistics count successful dynamic instructions, unique PCs, memory operations, branches, jumps and instruction categories. Each mnemonic belongs to one category. Branch taken percentage uses executed branches as the denominator.
 
----
+The project models a subset of RV32I and sparse word memory. Future extensions include more instructions, byte-addressable memory and richer trace comparison. The current instruction-level statistics describe architectural execution and do not measure hardware cycles.
 
-## Output
+## Examples and verification
 
-- `output.bin` contains 32-bit binary encoded instructions
-- `trace.txt` contains:
-  - Program counter values
-  - Register file state after each instruction
-  - Final memory dump
-
----
-
-## Notes
-
-- Register `x0` is hardwired to zero
-- Program halts when a branch instruction with zero offset is encountered
-- Memory addresses start from `0x00010000`
-
----
+The [five-minute demo](docs/demonstration.md) includes expected results for all four programs. The [verification report](docs/verification.md) covers golden encodings and regression results. The [implementation guide](docs/implementation.md) explains the encodings and execution path with worked examples.
 
 ## Author
 
-Faizan Chaudhry  
-Indraprastha Institute of Information Technology Delhi, IIITD
-
+Faizan Chaudhry

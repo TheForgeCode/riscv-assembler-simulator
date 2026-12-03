@@ -1,178 +1,229 @@
+"""Instruction-level simulator and batch trace writer."""
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+from operator import add, and_, eq, ge, lt, ne, or_, sub, xor
+from pathlib import Path
 import sys
 
-def int_to_32bit_bin(value):
-    return "0b" + "{:032b}".format(value & 0xFFFFFFFF)
+from isa import decode, load_words, signed, u32
 
-def extend_sign(number, bit_count):
-    if number & (1 << (bit_count - 1)):
-        number -= (1 << bit_count)
-    return number
+DUMP_START = 0x10000
+DUMP_END = 0x10080
+DEFAULT_LIMIT = 100_000
 
-def parse_I_format(instruction):
-    destination = (instruction >> 7) & 0x1F
-    func_code = (instruction >> 12) & 0x7
-    source1 = (instruction >> 15) & 0x1F
-    immediate = extend_sign((instruction >> 20) & 0xFFF, 12)
-    return destination, func_code, source1, immediate
+BINARY_OPERATIONS = {
+    "add": add, "sub": sub, "and": and_, "or": or_, "xor": xor,
+}
+BRANCH_CONDITIONS = {
+    "beq": eq, "bne": ne, "blt": lt, "bge": ge, "bltu": lt, "bgeu": ge,
+}
+CATEGORIES = {
+    "Arithmetic": ("add", "sub", "addi"),
+    "Logical": ("and", "or", "xor"),
+    "Comparison": ("slt",),
+    "Shift": ("srl",),
+    "Load": ("lw",),
+    "Store": ("sw",),
+    "Branch": tuple(BRANCH_CONDITIONS),
+    "Jump": ("jal", "jalr"),
+}
 
-def parse_R_format(instruction):
-    dest_reg = (instruction >> 7) & 0x1F
-    func3 = (instruction >> 12) & 0x7
-    src_reg1 = (instruction >> 15) & 0x1F
-    src_reg2 = (instruction >> 20) & 0x1F
-    func7 = (instruction >> 25) & 0x7F
-    return dest_reg, func3, src_reg1, src_reg2, func7
 
-def parse_B_format(instruction):
-    func3 = (instruction >> 12) & 0x7
-    reg1 = (instruction >> 15) & 0x1F
-    reg2 = (instruction >> 20) & 0x1F
-    offset = (((instruction >> 31) & 0x1) << 12) | \
-             (((instruction >> 7) & 0x1) << 11) | \
-             (((instruction >> 25) & 0x3F) << 5) | \
-             (((instruction >> 8) & 0xF) << 1)
-    offset = extend_sign(offset, 13)
-    return func3, reg1, reg2, offset
+def int_to_32bit_bin(value: int) -> str:
+    return f"0b{u32(value):032b}"
 
-def parse_J_format(instruction):
-    dest = (instruction >> 7) & 0x1F
-    jump_offset = (((instruction >> 31) & 0x1) << 20) | \
-                  (((instruction >> 21) & 0x3FF) << 1) | \
-                  (((instruction >> 20) & 0x1) << 11) | \
-                  (((instruction >> 12) & 0xFF) << 12)
-    jump_offset = extend_sign(jump_offset, 21)
-    return dest, jump_offset
 
-def parse_S_format(instruction):
-    src1 = (instruction >> 15) & 0x1F
-    src2 = (instruction >> 20) & 0x1F
-    imm_value = ((instruction >> 25) << 5) | ((instruction >> 7) & 0x1F)
-    imm_value = extend_sign(imm_value, 12)
-    return src1, src2, imm_value
+@dataclass
+class Step:
+    address: int
+    word: int
+    assembly: str
+    register: tuple[int, int, int] | None = None
+    memory: tuple[int, int, int] | None = None
 
-def process_instruction(instr_value, regs, mem, current_pc):
-    op = instr_value & 0x7F
-    next_pc = 4
-    should_halt = False
 
-    if op == 0x33:
-        rd, f3, rs1, rs2, f7 = parse_R_format(instr_value)
-        if f3 == 0 and f7 == 0:
-            regs[rd] = (regs[rs1] + regs[rs2]) & 0xFFFFFFFF
-        elif f3 == 0 and f7 == 0x20:
-            regs[rd] = (regs[rs1] - regs[rs2]) & 0xFFFFFFFF
-        elif f3 == 2 and f7 == 0:
-            val1 = regs[rs1] if regs[rs1] < 0x80000000 else regs[rs1] - 0x100000000
-            val2 = regs[rs2] if regs[rs2] < 0x80000000 else regs[rs2] - 0x100000000
-            regs[rd] = 1 if val1 < val2 else 0
-        elif f3 == 5 and f7 == 0:
-            shift_amt = regs[rs2] & 0x1F
-            regs[rd] = (regs[rs1] & 0xFFFFFFFF) >> shift_amt
-        elif f3 == 6 and f7 == 0:
-            regs[rd] = regs[rs1] | regs[rs2]
-        elif f3 == 7 and f7 == 0:
-            regs[rd] = regs[rs1] & regs[rs2]
-        else:
-            print("Unknown R-format instruction.")
-    elif op == 0x63:
-        f3, rs1, rs2, offset = parse_B_format(instr_value)
-        if f3 == 0:
-            if regs[rs1] == regs[rs2]:
-                if offset == 0:
-                    should_halt = True
-                else:
-                    next_pc = offset
-        elif f3 == 1:
-            if regs[rs1] != regs[rs2]:
-                if offset == 0:
-                    should_halt = True
-                else:
-                    next_pc = offset
-        elif f3 == 4:
-            val1 = regs[rs1] if regs[rs1] < 0x80000000 else regs[rs1] - 0x100000000
-            val2 = regs[rs2] if regs[rs2] < 0x80000000 else regs[rs2] - 0x100000000
-            if val1 < val2:
-                if offset == 0:
-                    should_halt = True
-                else:
-                    next_pc = offset
-        else:
-            print("Unknown B-format instruction.")
-    
-    elif op == 0x23:
-        rs1, rs2, imm = parse_S_format(instr_value)
-        if ((instr_value >> 12) & 0x7) == 2:
-            addr = (regs[rs1] + imm) & 0xFFFFFFFF
-            mem[addr] = regs[rs2]
-        else:
-            print("Unknown S-format instruction.")
-    
-    elif op in [0x13, 0x67, 0x3]:
-        rd, f3, rs1, imm = parse_I_format(instr_value)
-        if f3 == 0 and op == 0x13:
-            regs[rd] = (regs[rs1] + imm) & 0xFFFFFFFF
-        elif f3 == 0 and op == 0x67:
-            temp = current_pc
-            next_pc = (regs[rs1] + imm) & (~0x1) 
-            next_pc -= current_pc - 4
-            regs[rd] = temp
-        elif f3 == 2 and op == 0x3:
-            addr = (regs[rs1] + imm) & 0xFFFFFFFF
-            regs[rd] = mem.get(addr, 0)
-        else:
-            print("Unknown I-format instruction.")
-    elif op == 0x6F:
-        rd, offset = parse_J_format(instr_value)
-        if rd != 0:
-            regs[rd] = (current_pc) & 0xFFFFFFFF
-        next_pc = offset
-    else:
-        print("Unrecognized opcode.")
+class Simulator:
+    def __init__(self, words, *, standard: bool = False, limit: int = DEFAULT_LIMIT):
+        if limit <= 0:
+            raise ValueError("Instruction limit must be positive")
+        self.words = tuple(words)
+        self.standard = standard
+        self.limit = limit
+        self.reset()
 
-    regs[0] = 0
-    return next_pc, should_halt
+    def reset(self) -> None:
+        self.pc = 0
+        self.regs = [0] * 32
+        if not self.standard:
+            self.regs[2] = 380
+        self.mem = {}
+        self.frequency = Counter()
+        self.addresses = set()
+        self.total = 0
+        self.taken = 0
+        self.last_error = ""
+        self.status = "ready" if self.words else "completed"
 
-def create_trace_entry(pc_value, reg_values):
-    reg_data = " ".join(int_to_32bit_bin(r) for r in reg_values)
-    return f"{int_to_32bit_bin(pc_value)} {reg_data}"
+    def loaded(self, address: int) -> bool:
+        return 0 <= address < len(self.words) * 4 and address % 4 == 0
 
-def generate_memory_output(memory_data):
-    output = []
-    for address in range(0x00010000, 0x00010080, 4):
-        output.append(f"0x{address:08X}:{int_to_32bit_bin(memory_data[address])}")
-    return output
+    @staticmethod
+    def check_memory(address: int) -> None:
+        if not 0 <= address <= 0xFFFFFFFF or address % 4:
+            raise ValueError(f"Invalid word address {address:#x}")
 
-input_filename = sys.argv[1]
-output_filename = sys.argv[2]
+    def read_memory(self, address: int) -> int:
+        self.check_memory(address)
+        return self.mem.get(address, 0)
 
-with open(input_filename, 'r') as input_file:
-    code_lines = [line.strip() for line in input_file if line.strip()]
+    def step(self) -> Step | None:
+        """Commit one successful instruction, or record the reason execution stopped."""
+        if self.status != "ready":
+            return None
+        address = self.pc
+        try:
+            if not self.loaded(address):
+                raise ValueError("Instruction address outside loaded program")
+            word = self.words[address // 4]
+            ins = decode(word)
+            left, right = self.regs[ins.rs1], self.regs[ins.rs2]
+            name, imm = ins.name, ins.imm
+            next_pc = u32(address + 4)
+            value = None
+            store = None
+            taken = False
+            halt = False
 
-instruction_memory = {4 * (i + 1): code_lines[i] for i in range(len(code_lines))}
-register_file = [0] * 32
-register_file[2] = 380
-program_counter = 4
+            if name in BINARY_OPERATIONS:
+                value = BINARY_OPERATIONS[name](left, right)
+            elif name == "slt":
+                value = int(signed(left) < signed(right))
+            elif name == "srl":
+                value = left >> (right & 31)
+            elif name == "addi":
+                value = left + imm
+            elif name == "lw":
+                value = self.read_memory(u32(left + imm))
+            elif name == "sw":
+                target = u32(left + imm)
+                store = (target, self.read_memory(target), right)
+            elif name in BRANCH_CONDITIONS:
+                if name in ("blt", "bge"):
+                    left, right = signed(left), signed(right)
+                taken = BRANCH_CONDITIONS[name](left, right)
+                if taken:
+                    halt = imm == 0 and not self.standard
+                    next_pc = u32(address + imm)
+            elif name in ("jal", "jalr"):
+                value = next_pc
+                next_pc = u32(address + imm) if name == "jal" else u32(left + imm) & ~1
 
-data_memory = {addr: 0 for addr in range(0x00010000, 0x00010080, 4)}
+            if next_pc % 4:
+                raise ValueError(f"Misaligned instruction target 0x{next_pc:08X}")
 
-trace_data = []
+            change = None
+            if not halt:
+                if value is not None and ins.rd:
+                    previous = self.regs[ins.rd]
+                    self.regs[ins.rd] = u32(value)
+                    if previous != self.regs[ins.rd]:
+                        change = (ins.rd, previous, self.regs[ins.rd])
+                if store is not None:
+                    self.mem[store[0]] = store[2]
+                self.frequency[name] += 1
+                self.total += 1
+                self.addresses.add(address)
+                self.taken += taken
 
-while program_counter in instruction_memory:
-    instruction = instruction_memory[program_counter]
-    instruction_value = int(instruction, 2)
-    pc_change, halt_flag = process_instruction(instruction_value, register_file, data_memory, program_counter)
-    if halt_flag:
-        break
-    program_counter += pc_change
-    trace_data.append(create_trace_entry(program_counter-4, register_file))
+            self.pc = next_pc
+            if halt:
+                self.status = "legacy halt"
+            elif self.pc == len(self.words) * 4 and not (taken or name in ("jal", "jalr")):
+                self.status = "completed"
+            elif not self.loaded(self.pc):
+                self.status = "error"
+                self.last_error = f"Instruction address outside loaded program: 0x{self.pc:08X}"
+            elif self.total >= self.limit:
+                self.status = "instruction limit"
+            return Step(address, word, ins.assembly(), change, store)
+        except ValueError as exc:
+            self.status = "error"
+            self.last_error = f"PC 0x{address:08X}: {exc}"
+            return None
 
-program_counter -= pc_change
-trace_data.append(create_trace_entry(program_counter, register_file))
+    def summary(self, status: str | None = None) -> str:
+        branches = sum(self.frequency[name] for name in CATEGORIES["Branch"])
+        jumps = sum(self.frequency[name] for name in CATEGORIES["Jump"])
+        taken_pct = 100 * self.taken / branches if branches else 0
+        rows = [
+            f"Status: {status or self.status}",
+            f"PC: initial 0x00000000, current 0x{self.pc:08X}",
+            f"Instructions: {len(self.words)} static, {self.total} executed, "
+            f"{len(self.addresses)} unique addresses",
+            f"Memory: {self.frequency['lw']} reads, {self.frequency['sw']} writes",
+            f"Branches: {branches}, {self.taken} taken, {branches - self.taken} not taken "
+            f"({taken_pct:.1f}% taken)",
+            f"Jumps: {jumps}",
+            "Mnemonic counts:",
+        ]
+        rows.extend(f"  {name:<5} {count}" for name, count in
+                    sorted(self.frequency.items(), key=lambda pair: (-pair[1], pair[0])))
+        rows.append("Categories:")
+        for category, names in CATEGORIES.items():
+            count = sum(self.frequency[name] for name in names)
+            percent = 100 * count / self.total if self.total else 0
+            rows.append(f"  {category:<12} {count:>5} ({percent:.1f}%)")
+        return "\n".join(rows)
 
-trace_data.extend(generate_memory_output(data_memory))
 
-with open(output_filename, 'w') as output_file:
-    for entry in trace_data:
-        output_file.write(entry + "\n")
-        
-print("Execution finished. Results saved to", output_filename)
+def write_trace(sim: Simulator, path: str) -> None:
+    with Path(path).open("w", encoding="utf-8") as output:
+        while sim.status == "ready":
+            result = sim.step()
+            if result is not None:
+                row = [sim.pc, *sim.regs]
+                output.write(" ".join(map(int_to_32bit_bin, row)) + "\n")
+        for address in range(DUMP_START, DUMP_END, 4):
+            output.write(f"0x{address:08X}:{int_to_32bit_bin(sim.read_memory(address))}\n")
+
+
+def add_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--standard", action="store_true",
+                        help="Start with zeroed registers and disable zero-offset branch halting")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
+                        help="Maximum successfully executed instructions (default: %(default)s)")
+
+
+def batch_run(args) -> int:
+    sim = Simulator(load_words(args.input), standard=args.standard, limit=args.limit)
+    write_trace(sim, args.output)
+    if args.stats:
+        print(sim.summary())
+    print(f"{sim.status}. Trace saved to {args.output}")
+    if sim.last_error:
+        print(sim.last_error, file=sys.stderr)
+    return 0 if sim.status in ("completed", "legacy halt") else 1
+
+
+def add_batch_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("input", help="Text machine-code file")
+    parser.add_argument("output", help="Trace path")
+    parser.add_argument("--stats", action="store_true", help="Print execution statistics")
+    add_options(parser)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_batch_arguments(parser)
+    args = parser.parse_args()
+    try:
+        return batch_run(args)
+    except (OSError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

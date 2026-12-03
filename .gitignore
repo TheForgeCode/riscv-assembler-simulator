@@ -1,11 +1,11 @@
-# Python
 __pycache__/
-*.pyc
-
-# Output files
-*.out
-
-# Editors
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
 .vscode/
 .idea/
-
+.DS_Store
+*.tmp
+*.log
