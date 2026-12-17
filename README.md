@@ -1,166 +1,188 @@
-<<<<<<< HEAD
-# RVision · Interactive RISC-V Architecture Simulator
+# RVision | Interactive RISC-V Architecture Simulator
 
-RVision puts assembly, machine code, and processor state beside a live conceptual datapath. Step through a program to see its operands, branch decisions, memory accesses, and register writes. Explore the 3D model through distinct physical analogies: an address dial for the program counter, drawers for registers, a two-input calculator for the ALU, and a stack for memory. Select a component to see its role, or switch to the SVG diagram to follow directed paths.
+RVision is an interactive educational simulator and Python toolchain for a subset of the RISC-V RV32I instruction set. It connects assembly code, binary instruction encoding, processor execution and architectural state with interactive 2D and 3D visualizations.
 
-![RVision processor model showing an address dial, instruction reel, register drawers, calculator, and memory stack](docs/screenshots/home.png)
+<!-- Add your deployed GitHub Pages URL here:
+[Launch RVision](YOUR_DEPLOYED_URL)
+-->
+
+**Built with:** Python, JavaScript, Three.js, Pyodide and SVG
+
+![RVision interactive 3D processor model](docs/screenshots/home.png)
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| Assembly toolchain | Assemble RISC-V source into 32-bit machine instructions and disassemble machine words back into assembly. |
+| Interactive simulator | Step through programs and inspect the program counter, registers, memory, operands and branch decisions. |
+| Visual architecture | Explore an interactive 3D processor model or an SVG datapath with directed signal paths. |
+| Debugging | Set address breakpoints, run or step through instructions, undo execution and inspect state. |
+| Instruction encoding | Inspect opcode, register fields and immediate bits from assembly, binary or hexadecimal instructions. |
+| Learning mode | Explore short architecture lessons and check predictions against the execution engine. |
+| Terminal tools | Assemble, simulate, disassemble and debug programs directly from the command line. |
+
+## Interactive simulator
+
+![RVision simulator displaying assembly, the datapath and register state](docs/screenshots/simulator.png)
+
+The browser interface provides an assembly editor alongside machine code, a conceptual datapath and live processor state. The default example stores 12 at address `0x20` and loads it back into register `a1`.
+
+### Execution controls
+
+- **Assemble:** Compile source assembly into machine instructions.
+- **Step and Run:** Execute one instruction or continue until a breakpoint or execution stop.
+- **Back:** Undo up to 512 recent execution steps, restoring memory, registers and counters.
+- **Reset:** Clear execution state and initialized memory while retaining the program and breakpoints.
+- **Breakpoints:** Pause execution before a selected instruction address.
+
+### Architecture visualization
+
+The 3D model represents processor components using simple physical analogies:
+
+- Program counter: an address dial.
+- Instruction memory: an instruction reel.
+- Register file: a set of drawers.
+- Arithmetic logic unit: a calculator with two inputs.
+- Data memory: a stack.
+
+Components can be inspected individually, rotated, zoomed and explored in an exploded view. The SVG view provides another way to follow the conceptual datapath.
+
+The interface also includes light, dark and system themes, an instruction encoding inspector and a memory viewer.
 
 ## Run locally
 
-You need Python 3.10 or newer and a modern browser. The runtime files are included. Python dependencies, a backend, a build framework, and API keys are unnecessary.
+### Requirements
+
+- Python 3.10 or newer
+- A modern web browser
+
+No external Python packages, backend service, Node.js build framework or API keys are required.
+
+Clone the repository and launch the local browser interface:
 
 ```bash
-python3 -m unittest discover -s tests -v
+git clone https://github.com/TheForgeCode/riscv-assembler-simulator.git
+cd riscv-assembler-simulator
+
 python3 build_site.py
 python3 -m http.server 8000 --directory build/site
 ```
 
-Open [http://localhost:8000/](http://localhost:8000/). Open **Simulator**, then step the default program or edit its source and click **Assemble**. The demo writes 12 to address `0x20` and loads it into `a1`.
+Open [http://localhost:8000/](http://localhost:8000/) and select **Simulator**.
 
-- Click a circle in **Machine code** to stop before that address. **Run** resumes through the paused address once.
-- Select an instruction to inspect opcode, register fields, and immediate bits. The **Encoding** tab also accepts 32 binary digits or a hexadecimal word.
-- **Back** restores up to 512 recent steps, including memory and counters. **Reset** clears execution state and initialized memory while retaining the current program and its breakpoints.
-- **Memory** shows eight words and their bytes. Initialize a word before the first instruction. Inspect the memory address used by your program.
-- **Architecture** offers component descriptions, an exploded view, rotation, and zoom. Use **Learn** for short lessons and an engine-checked prediction.
-
-![RVision simulator showing assembly, the processor datapath, and registers](docs/screenshots/simulator.png)
-
-Choose **Light**, **Dark**, or **System** from the header theme menu. The browser remembers your selection across visits.
-
-## Terminal toolchain
+Run the regression tests from the repository root:
 
 ```bash
-python3 main.py assemble examples/datapath.asm /tmp/rvision.bin
-python3 main.py disassemble /tmp/rvision.bin
-python3 main.py simulate /tmp/rvision.bin /tmp/rvision.trace --standard --stats
-python3 main.py debug /tmp/rvision.bin --standard
-```
-
-In the debugger, try `break 0x8`, `continue`, `step`, `back`, `registers`, `memory 0x20`, `stats`, and `quit`. The original direct entry points `Assembler.py` and `Simulator.py` remain available. Machine-word files use one binary or hex word per line.
-
-## Supported scope
-
-| Format | Instructions |
-|---|---|
-| R | `add sub and or xor slt sltu sll srl sra` |
-| I | `addi andi ori xori slti sltiu slli srli srai lb lbu lh lhu lw jalr` |
-| S | `sb sh sw` |
-| B | `beq bne blt bge bltu bgeu` |
-| U | `lui auipc` |
-| J | `jal` |
-| Pseudoinstructions | `li mv nop j ret` |
-
-Use `x0` through `x31` or ABI aliases such as `zero`, `ra`, and `a0`. Comments start with `#`. Branch and direct jump targets can be labels or PC-relative byte offsets. See the [instruction reference](docs/instruction_reference.md).
-
-This is an instruction-level model of an RV32I subset with a 32-bit data address space and program text starting at zero. It models naturally aligned little-endian memory, fixed four-byte instructions, and linear fall-through. It does not model pipeline timing, instruction/data coherence, privileged execution, traps, system calls, compressed instructions, or assembler directives. The browser starts in standard mode. The CLI defaults to the original course convention, which sets `sp=380` and treats a taken zero-offset branch as a halt marker.
-=======
-# RISC-V Assembly Toolchain and Interactive Simulator
-
-A Python assembler, disassembler and instruction-level simulator for 18 RV32I instructions. It includes an interactive terminal debugger, address breakpoints, batch execution traces and dynamic instruction statistics.
-
-## Quick start
-
-Requires Python 3.10 or newer. Run from the repository root. The Python standard library supplies all runtime and test dependencies.
-
-```bash
-python3 main.py assemble examples/loop.asm /tmp/loop.bin
-python3 main.py disassemble /tmp/loop.bin
-python3 main.py simulate /tmp/loop.bin /tmp/loop.trace --stats
-python3 main.py debug /tmp/loop.bin
 python3 -m unittest discover -s tests -v
 ```
 
-You can also run the assembler and simulator directly.
+## Terminal toolchain
+
+The Python toolchain also works independently of the browser interface.
 
 ```bash
-python3 Assembler.py examples/input.asm /tmp/input.bin
-python3 Simulator.py /tmp/input.bin /tmp/input.trace
+# Assemble a program
+python3 main.py assemble examples/datapath.asm /tmp/rvision.bin
+
+# Decode the generated machine instructions
+python3 main.py disassemble /tmp/rvision.bin
+
+# Simulate and generate an execution trace
+python3 main.py simulate /tmp/rvision.bin /tmp/rvision.trace --standard --stats
+
+# Start the interactive debugger
+python3 main.py debug /tmp/rvision.bin --standard
 ```
 
-The assembler emits one 32-character binary word per line. The simulator, disassembler and debugger accept that text or hexadecimal words, either eight unprefixed digits or one to eight digits after `0x`. Blank lines are ignored. Use `main.py COMMAND --help` for argument details. The disassembler prints the address, hexadecimal word and normalized assembly, with signed byte offsets for branches and direct jumps. It annotates valid-width unsupported words. The simulator stops on an unsupported instruction.
+The original entry points, `Assembler.py` and `Simulator.py`, remain available. Machine-word files contain one binary or hexadecimal word per line.
+
+### Debugger commands
+
+| Command | Description |
+| --- | --- |
+| `step` | Execute the current instruction. |
+| `continue` | Run until a breakpoint or execution stop. |
+| `back` | Restore the previous execution state. |
+| `break 0x8` | Add a breakpoint at the specified address. |
+| `registers` | Display register values. |
+| `memory 0x20` | Inspect memory at the specified address. |
+| `stats` | Display execution statistics. |
+| `quit` | Exit the debugger. |
 
 ## Supported instructions
 
-| Form | Instructions |
-|---|---|
-| R | `add sub and or xor slt srl` |
-| I | `addi lw jalr` |
-| S | `sw` |
-| B | `beq bne blt bge bltu bgeu` |
+RVision models a subset of RV32I, including the following instruction formats:
+
+| Format | Instructions |
+| --- | --- |
+| R | `add`, `sub`, `and`, `or`, `xor`, `slt`, `sltu`, `sll`, `srl`, `sra` |
+| I | `addi`, `andi`, `ori`, `xori`, `slti`, `sltiu`, `slli`, `srli`, `srai`, `lb`, `lbu`, `lh`, `lhu`, `lw`, `jalr` |
+| S | `sb`, `sh`, `sw` |
+| B | `beq`, `bne`, `blt`, `bge`, `bltu`, `bgeu` |
+| U | `lui`, `auipc` |
 | J | `jal` |
+| Pseudoinstructions | `li`, `mv`, `nop`, `j`, `ret` |
 
-Use `x0` through `x31` or ABI aliases. Assembly immediates are decimal. Use `lw rd, offset(rs1)`, `sw rs2, offset(rs1)` and `jalr rd, rs1, immediate`. Branches and `jal` accept labels or signed offsets from the instruction's own PC. Use `#` for comments. See the [instruction reference](docs/instruction_reference.md) for ranges and semantics.
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
+The assembler supports both numeric register names (`x0` through `x31`) and ABI aliases such as `zero`, `ra` and `a0`. Branch and direct jump targets can be labels or PC-relative byte offsets. Comments begin with `#`.
 
-## Architecture
+See the [instruction reference](docs/instruction_reference.md) for instruction semantics.
+
+## System architecture
+
+The Python execution engine supports both the terminal debugger and browser simulator. In the browser, Pyodide and a Web Worker connect execution state to the visual interface.
 
 ```mermaid
 flowchart TD
-<<<<<<< HEAD
-    S["Assembly source"] --> A["Python assembler"]
-    A --> W["32-bit words"]
-    W --> D["Shared decoder"]
-    D --> E["Python step and undo"]
-    E --> T["Terminal debugger"]
-    E --> Q["Web Worker events"]
-    Q --> V["SVG and Three.js views"]
+    S["RISC-V assembly source"] --> A["Python assembler"]
+    A --> W["32-bit machine instructions"]
+    W --> D["Shared instruction decoder"]
+    D --> DIS["Disassembly output"]
+    D --> E["Python execution engine"]
+    E --> P["Processor state and execution statistics"]
+    P --> T["Terminal debugger"]
+    P --> Q["Browser Web Worker"]
+    Q --> V["SVG datapath and Three.js model"]
 ```
 
-- [Code guide and interview prep](CODE_GUIDE.md)
-- [Technical design](docs/ARCHITECTURE.md)
-- [Integration and GitHub Pages deployment](docs/DEPLOYMENT.md)
-- [Demo script and portfolio copy](docs/PORTFOLIO.md)
+| Component | Responsibility |
+| --- | --- |
+| `Assembler.py` | Parse assembly, resolve labels and generate machine instructions. |
+| `isa.py` | Load and decode machine words. |
+| `Simulator.py` | Execute instructions and maintain architectural state. |
+| `debugger.py` | Provide interactive debugging commands and breakpoints. |
+| `main.py` | Expose the command-line toolchain. |
+| `web/` | Browser interface and visualization assets. |
+| `build_site.py` | Prepare the static browser application. |
+| `tests/` | Automated regression tests. |
+
+## Scope and limitations
+
+RVision is an instruction-level educational model, not a cycle-accurate processor emulator. It models 32-bit registers, a 32-bit data address space, naturally aligned little-endian memory and fixed four-byte instructions.
+
+The visual datapath explains architectural execution and does not represent actual hardware timing.
+
+The simulator does not model pipeline timing, privileged execution, traps, system calls, compressed instructions or assembler directives.
+
+The browser uses standard execution mode. The terminal toolchain retains the original course convention by default: the stack pointer starts at 380 and a taken zero-offset branch acts as a halt marker. Use `--standard` for standard initialization and branch behaviour.
+
+## Documentation
+
+- [Instruction reference](docs/instruction_reference.md)
+- [Technical architecture](docs/ARCHITECTURE.md)
+- [Implementation and code guide](CODE_GUIDE.md)
+- [GitHub Pages deployment](docs/DEPLOYMENT.md)
 - [Verification and limitations](docs/VERIFICATION-RVISION.md)
 
-## Credits
+## Author and credits
 
-Original RISC-V Assembly Toolchain and Interactive Simulator by **Faizan Chaudhry**. The supplied archives contained no project license. Confirm the repository's licensing and any course publication rules before making it public. Third-party notices are included with [Three.js 0.160.1](web/vendor/three/LICENSE) and [Pyodide 0.27.7](web/vendor/pyodide/LICENSE), along with the [CPython license](web/vendor/pyodide/CPYTHON-LICENSE). The instruction semantics follow the [RISC-V Unprivileged ISA specification](https://docs.riscv.org/reference/isa/unpriv/rv32.html).
-=======
-    SRC["Assembly source"] --> ASM["Two-pass assembler"]
-    ASM --> WORDS["Text machine words"]
-    WORDS --> DEC["Shared decoder"]
-    DEC --> DIS["Disassembly listing"]
-    DEC --> SIM["Simulator step"]
-    SIM --> STATE["PC, registers and memory"]
-    SIM --> STAT["Execution statistics"]
-    DBG["Debugger and breakpoints"] --> SIM
-    DBG --> STATE
-    STAT --> DBG
-```
+**Faizan Chaudhry**
 
-`Assembler.py` handles assembly, `isa.py` word loading and decoding, `Simulator.py` execution and statistics, `debugger.py` commands, and `main.py` CLI dispatch. The [design notes](docs/design.md) explain execution and state ownership.
+RVision builds on the original RISC-V assembly toolchain and simulator, extending it with interactive execution and educational visualization.
 
-## Debugger
+Third-party licenses:
+- [Three.js](web/vendor/three/LICENSE)
+- [Pyodide](web/vendor/pyodide/LICENSE)
+- [CPython](web/vendor/pyodide/CPYTHON-LICENSE)
 
-| Command | Behavior |
-|---|---|
-| `step [N]`, `s [N]` | Execute the current instruction, including at a breakpoint. For additional steps, stop before another breakpoint. |
-| `continue`, `c` | Run to a breakpoint or execution stop. After a breakpoint pause, bypass that address once. A loop can hit it again. |
-| `break ADDRESS`, `breakpoints` | Add a breakpoint or list breakpoints. Adding the same address twice is harmless. |
-| `delete ADDRESS`, `clear` | Remove one breakpoint or all breakpoints. |
-| `registers`, `regs`, `register NAME` | Show all register bit patterns or one named register. |
-| `memory ADDRESS [COUNT]` | Show up to 256 consecutive aligned 4-byte words. |
-| `pc`, `instruction` or `inst`, `disassemble` | Inspect the PC, current instruction or whole program. |
-| `stats`, `reset` | Print statistics or reset execution and counters while retaining breakpoints. |
-| `help [COMMAND]`, `quit` or `q` | Show help or leave the debugger. EOF also exits. |
-
-Addresses accept decimal or `0x` hexadecimal. Breakpoint addresses must identify loaded instructions. Ctrl-C returns to the prompt with the current state.
-
-## Execution model
-
-- Instructions start at byte address zero. Each sequential instruction advances four bytes. Trace rows contain the resulting PC and all 32 registers as `0b` plus 32 digits.
-- By default, `x2` starts at 380 and a **taken** zero-offset conditional branch stops at its own address as a halt marker. The trace includes its state, and execution statistics exclude it. With `--standard`, registers start at zero and that branch follows ordinary branch semantics.
-- Sparse aligned word memory accepts any 32-bit word address and returns zero for unwritten words. The trace dump shows 32 words at `0x00010000` through `0x0001007C`. Debugger inspection covers the full modeled word range.
-- Linear fall-through completes execution. Invalid or unsupported instructions, misaligned targets, and transfers outside the loaded program report errors. The default instruction budget is 100,000. Set `--limit N` on simulation or debugger startup. A stopped session remains inspectable and can be reset.
-- Statistics count successful dynamic instructions, unique PCs, memory operations, branches, jumps and instruction categories. Each mnemonic belongs to one category. Branch taken percentage uses executed branches as the denominator.
-
-The project models a subset of RV32I and sparse word memory. Future extensions include more instructions, byte-addressable memory and richer trace comparison. The current instruction-level statistics describe architectural execution and do not measure hardware cycles.
-
-## Examples and verification
-
-The [five-minute demo](docs/demonstration.md) includes expected results for all four programs. The [verification report](docs/verification.md) covers golden encodings and regression results. The [implementation guide](docs/implementation.md) explains the encodings and execution path with worked examples.
-
-## Author
-
-Faizan Chaudhry
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
+Instruction behaviour follows the [RISC-V Unprivileged ISA specification](https://docs.riscv.org/reference/isa/unpriv/rv32.html).
