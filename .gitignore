@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Python
 __pycache__/
 *.pyc
@@ -16,16 +15,3 @@ __pycache__/
 .coverage
 build/
 *.trace
-=======
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.venv/
-venv/
-env/
-.vscode/
-.idea/
-.DS_Store
-*.tmp
-*.log
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef

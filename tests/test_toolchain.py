@@ -34,7 +34,6 @@ GOLDEN = {
     "bltu x6, x7, 8": 0x00736463,
     "bgeu x6, x7, 8": 0x00737463,
     "jal x5, -4": 0xFFDFF2EF,
-<<<<<<< HEAD
     "sll x5, x6, x7": 0x007312B3,
     "sltu x5, x6, x7": 0x007332B3,
     "sra x5, x6, x7": 0x407352B3,
@@ -54,8 +53,6 @@ GOLDEN = {
     "sh x7, -4(x6)": 0xFE731E23,
     "lui x5, 703710": 0xABCDE2B7,
     "auipc x5, 703710": 0xABCDE297,
-=======
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
 }
 
 
@@ -132,11 +129,7 @@ class EncodingTests(unittest.TestCase):
 
     def test_invalid_encodings(self):
         for word in (0xFFFFFFFF, 0x02000033, 0x00001067, 0x00003023,
-<<<<<<< HEAD
                      0x00002063, 0x00003003, 0x02001013, -1, 1 << 32):
-=======
-                     0x00002063, 0x00000003, -1, 1 << 32):
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
             with self.subTest(word=word), self.assertRaises(ValueError):
                 decode(word)
 

@@ -26,7 +26,6 @@ All instructions are 32 bits wide. `x0` reads as zero and discards writes. Arith
 I- and S-type immediates range from −2048 through 2047. B-type byte offsets range from −4096 through 4094 in steps of two. J-type byte offsets range from −1048576 through 1048574 in steps of two. An even offset is encodable. When the simulator takes a branch or jump, its target must be aligned to four bytes. A not-taken branch advances four bytes.
 
 The [official RV32I ISA specification](https://docs.riscv.org/reference/isa/unpriv/rv32.html) provides instruction formats and semantics. The default halt rule and sparse word memory are simulator conventions.
-<<<<<<< HEAD
 
 ## RVision extensions
 
@@ -43,5 +42,3 @@ The tables above describe the original course subset. RVision additionally accep
 | `li mv nop j ret` | Assembler aliases. li chooses one or two instructions based on its literal; the remaining aliases use one. |
 
 Numeric literals can use decimal, `0x` hexadecimal, or `0b` binary forms. `jalr rd, offset(rs1)` is also accepted. Instructions use four-byte alignment at execution, even though the B and J encodings represent offsets in two-byte units.
-=======
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef

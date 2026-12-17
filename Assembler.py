@@ -33,7 +33,6 @@ INSTRUCTION_FORMATS = {
     }
 }
 
-<<<<<<< HEAD
 INSTRUCTION_FORMATS["R"].update(sll=(0x33, 1, 0), sltu=(0x33, 3, 0), sra=(0x33, 5, 32))
 INSTRUCTION_FORMATS["I"].update(slti=(0x13, 2), sltiu=(0x13, 3), xori=(0x13, 4),
                                ori=(0x13, 6), andi=(0x13, 7))
@@ -82,8 +81,6 @@ def expand(line):
     return [f"lui {rd},{high & 0xFFFFF}", f"addi {rd},{rd},{low}"]
 
 
-=======
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
 REGISTER_MAP = {
     "zero": 0,  "x0": 0,
     "ra": 1,    "x1": 1,
@@ -150,13 +147,10 @@ class Assembler:
                 return self.encode_r_type(opcode, operands)
             elif opcode in INSTRUCTION_FORMATS["I"]:
                 return self.encode_i_type(opcode, operands)
-<<<<<<< HEAD
             elif opcode in INSTRUCTION_FORMATS["Shift"]:
                 return self.encode_shift(opcode, operands)
             elif opcode in INSTRUCTION_FORMATS["U"]:
                 return self.encode_upper(opcode, operands)
-=======
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
             elif opcode in INSTRUCTION_FORMATS["S"]:
                 return self.encode_s_type(opcode, operands)
             elif opcode in INSTRUCTION_FORMATS["B"]:
@@ -168,7 +162,6 @@ class Assembler:
         except ValueError as e:
             raise ValueError(f"Error on line {self.line_number}: {str(e)}") from e
 
-<<<<<<< HEAD
     def encode_shift(self, opcode, operands):
         if len(operands) != 3:
             raise ValueError(f"{opcode} requires three operands")
@@ -190,8 +183,6 @@ class Assembler:
         word = (imm << 12) | (rd << 7) | INSTRUCTION_FORMATS["U"][opcode]
         return to_binary(word, 32)
 
-=======
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
     def encode_r_type(self, opcode: str, operands: list) -> str:
         if len(operands) != 3:
             raise ValueError(f"R-type instruction {opcode} requires 3 operands")
@@ -211,7 +202,6 @@ class Assembler:
     def encode_i_type(self, opcode: str, operands: list) -> str:
         op, funct3 = INSTRUCTION_FORMATS["I"][opcode]
         
-<<<<<<< HEAD
         if opcode in LOAD_WIDTH or (opcode == "jalr" and len(operands) == 2):
             if len(operands) != 2:
                 raise ValueError(f"Invalid offset(base) operand")
@@ -219,15 +209,6 @@ class Assembler:
             if not match:
                 raise ValueError(f"Invalid offset(base) operand")
             imm = number(match.group(1))
-=======
-        if opcode == "lw":
-            if len(operands) != 2:
-                raise ValueError(f"Invalid lw instruction format")
-            match = re.fullmatch(r"(-?\d+)\((\w+)\)", operands[1])
-            if not match:
-                raise ValueError(f"Invalid lw instruction format")
-            imm = int(match.group(1))
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
             rs1 = register_to_number(match.group(2))
             rd = register_to_number(operands[0])
         else:
@@ -235,11 +216,7 @@ class Assembler:
                 raise ValueError(f"I-type instruction {opcode} requires 3 operands")
             rd = register_to_number(operands[0])
             rs1 = register_to_number(operands[1])
-<<<<<<< HEAD
             imm = number(operands[2])
-=======
-            imm = int(operands[2])
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
 
         if not -2048 <= imm <= 2047:
             raise ValueError(f"Immediate value out of range for I-type instruction")
@@ -257,19 +234,11 @@ class Assembler:
             raise ValueError(f"S-type instruction {opcode} requires 2 operands")
             
         rs2 = register_to_number(operands[0])
-<<<<<<< HEAD
         match = re.fullmatch(r"([^()]+)\((\w+)\)", operands[1])
         if not match:
             raise ValueError(f"Invalid memory access format")
             
         imm = number(match.group(1))
-=======
-        match = re.fullmatch(r"(-?\d+)\((\w+)\)", operands[1])
-        if not match:
-            raise ValueError(f"Invalid memory access format")
-            
-        imm = int(match.group(1))
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
         rs1 = register_to_number(match.group(2))
         
         if not -2048 <= imm <= 2047:
@@ -355,11 +324,7 @@ class Assembler:
     @staticmethod
     def numeric_offset(token: str) -> int:
         try:
-<<<<<<< HEAD
             return number(token)
-=======
-            return int(token)
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
         except ValueError as exc:
             raise ValueError(f"Undefined label or invalid offset: {token}") from exc
 
@@ -380,7 +345,6 @@ class Assembler:
                 self.symbol_table[label] = self.program_counter
                 line = rest.strip()
             if line:
-<<<<<<< HEAD
                 try:
                     expanded = expand(line)
                 except ValueError as exc:
@@ -390,10 +354,6 @@ class Assembler:
                     self.program_counter += 4
 
         self.source_lines = [number for number, _ in instructions]
-=======
-                instructions.append((number, line))
-                self.program_counter += 4
->>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
 
         self.program_counter = 0
         words = []
