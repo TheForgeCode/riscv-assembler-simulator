@@ -32,7 +32,11 @@ def main() -> int:
                 print(row)
         else:
             debugger = Debugger(Simulator(load_words(args.input),
+<<<<<<< HEAD
                                           standard=args.standard, limit=args.limit, history=512))
+=======
+                                          standard=args.standard, limit=args.limit))
+>>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
             while True:
                 try:
                     debugger.cmdloop()

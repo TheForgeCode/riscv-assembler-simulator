@@ -78,6 +78,7 @@ class Debugger(cmd.Cmd):
 
     do_s = do_step
 
+<<<<<<< HEAD
     def do_back(self, arg: str):
         """back: Restore the state before the last instruction or fault."""
         self.no_args(arg)
@@ -87,6 +88,8 @@ class Debugger(cmd.Cmd):
         self.paused_at = None
         self.describe()
 
+=======
+>>>>>>> 62cf3cb472cfa514882399da9dad97ddd55201ef
     def do_continue(self, arg: str):
         """continue: Run until a breakpoint or simulator stop."""
         self.no_args(arg)
