@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F7F6F2"><title>About · RVision</title><script src="theme.js"></script><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="top"><div class="top-inner"><a class="brand" href="./"><span class="mark" aria-hidden="true">▦</span> RVision</a><a class="top-action" href="./#lab">Open simulator ↗</a><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>
+<main class="wide about"><h1>About RVision</h1>
+<p>RVision connects assembly instructions and their binary encodings to the register, memory and control-flow changes they produce. The 3D model and SVG diagram show a conceptual datapath for teaching.</p>
+<h2>Implementation</h2>
+<p>A two-pass Python assembler encodes a 37-instruction RV32I subset. A shared decoder drives execution and disassembly. The site runs that same Python engine in a Pyodide Web Worker and renders execution events with vanilla JavaScript, SVG and Three.js.</p>
+<h2>Credits</h2>
+<p>Original RISC-V Assembly Toolchain and Interactive Simulator by Faizan Chaudhry. This version extends its Python assembler, debugger and simulator with an in-browser workbench and additional instruction support.</p>
+<p><a href="./vendor/three/LICENSE">Three.js license</a> · <a href="./vendor/pyodide/LICENSE">Pyodide license</a> · <a href="https://docs.riscv.org/reference/isa/unpriv/rv32.html">RISC-V RV32I specification</a></p>
+</main></body></html>

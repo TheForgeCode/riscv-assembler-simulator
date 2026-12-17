@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An interactive RISC-V simulator with a live processor datapath, machine code inspector, and reversible debugger.">
+<meta name="theme-color" content="#F7F6F2">
+<title>RVision · RISC-V Architecture Lab</title>
+<script src="theme.js"></script><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#lab">Skip to simulator</a>
+<header class="top"><div class="top-inner">
+<a class="brand" href="#home"><span class="mark" aria-hidden="true">▦</span> RVision</a>
+<nav aria-label="Main"><a href="#lab">Simulator</a><a href="#architecture">Architecture</a><a href="#examples">Examples</a><a href="#learn">Learn</a></nav>
+<label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</div></header>
+<main id="home">
+<section class="hero wide" aria-labelledby="hero-title">
+<div class="hero-text">
+<p class="kicker">RISC-V architecture lab</p>
+<h1 id="hero-title">See how code becomes <em>computation.</em></h1>
+<p>Write assembly, inspect its machine code, and follow live values through a virtual RISC-V processor.</p>
+<div class="actions"><a class="button primary" href="#lab">Launch simulator <span aria-hidden="true">↗&#xfe0e;</span></a><a class="button" href="#architecture">Explore architecture</a></div>
+</div>
+<div class="hero-visual" id="hero-scene" aria-label="Interactive conceptual processor model">
+<div class="scope-label"><span>Conceptual processor model</span></div>
+<div class="scene-caption"><span>RV32I subset</span><span>Drag to orbit · Select a part</span></div>
+<svg class="hero-fallback" viewBox="0 0 420 250" aria-hidden="true"><path d="M210 45 365 125 210 205 55 125Z" fill="#56634d" stroke="#8a6844" stroke-width="2"/><path d="m210 78 92 47-92 47-92-47Z" fill="#c1854b" stroke="#8a6844"/><text x="210" y="132" text-anchor="middle" fill="#fff9ef">RV32</text></svg>
+</div>
+</section>
+<section id="journey" class="wide journey" aria-labelledby="journey-title">
+<div><h2 id="journey-title">Follow one instruction</h2><code>add a0, t0, t1</code></div>
+<div id="journey-phases" class="journey-phases"><p>The live trace loads with the simulator.</p></div>
+</section>
+<section id="lab" class="wide lab" aria-labelledby="lab-title">
+<div class="section-head"><div><h2 id="lab-title">Simulator</h2></div><p id="status" class="status" role="status">Loading Python runtime…</p></div>
+<div class="toolbar">
+<button id="assemble" class="primary" disabled>Assemble</button><button id="run" disabled>Run</button><button id="pause" disabled>Pause</button><button id="step" disabled title="Execute one instruction">Step →</button><button id="back" disabled title="Undo one instruction">← Back</button><button id="reset" disabled>Reset</button>
+<label>Speed <input id="speed" type="range" min="1" max="10" value="3"></label>
+<details class="settings"><summary>Settings</summary><div><label>Step limit <input id="limit" type="number" min="1" max="100000" value="10000"></label><label><input id="legacy" type="checkbox"> Course halt convention</label><label><input id="skip" type="checkbox"> Skip animation</label></div></details>
+</div>
+<p id="error" role="alert" hidden></p>
+<div class="workspace">
+<section class="panel source"><div class="panel-title"><h3>Assembly editor</h3><select id="program" aria-label="Example program"></select></div>
+<div class="editor"><pre id="syntax" aria-hidden="true"></pre><textarea id="source" aria-label="Assembly source" spellcheck="false" wrap="off" autocapitalize="off"></textarea></div>
+<div class="panel-footer"><span id="source-line">Line 1</span><label class="import">Import<input id="import" type="file" accept=".asm,.s,.txt,text/plain"></label><button id="export">Export</button></div>
+</section>
+<section class="panel datapath"><div class="panel-title"><h3>Processor datapath</h3><label class="sr-only" for="view">Datapath view</label><select id="view"><option value="2d">2D diagram</option><option value="3d">3D model</option><option value="simple">Beginner</option></select></div>
+<div id="flow" aria-label="Conceptual processor diagram"></div>
+<ol id="beginner-path" hidden></ol><div id="lab-scene" class="lab-scene" hidden></div>
+<div class="path-caption"><span id="phase">Ready to assemble</span><button id="animation" title="Pause or replay visual phases">Replay path</button></div>
+<p id="event" class="event">Step through the demo to see decoded operands, results, and the next program counter.</p>
+</section>
+<section class="panel state"><div class="panel-title"><h3>Registers</h3><select id="radix" aria-label="Register display"><option value="hex">Hex</option><option value="signed">Signed</option><option value="unsigned">Unsigned</option><option value="binary">Binary</option></select></div>
+<div class="pc">PC <output id="pc">0x00000000</output></div><div id="registers" class="registers" aria-label="Register values"></div>
+</section>
+</div>
+<section class="panel inspector" aria-label="Execution inspectors">
+<div class="tabs" aria-label="Inspectors"><button data-tab="listing" aria-pressed="true">Machine code</button><button data-tab="encoding" aria-pressed="false">Encoding</button><button data-tab="memory" aria-pressed="false">Memory</button><button data-tab="log" aria-pressed="false">Execution log</button><button data-tab="stats" aria-pressed="false">Statistics</button></div>
+<div id="listing" class="tab-body"><p>Click a breakpoint circle to pause before that address. Select an instruction to inspect its bits.</p><div id="listing-rows" class="listing"></div></div>
+<div id="encoding" class="tab-body" hidden>
+<form id="decode"><label>32-bit binary or hex <input id="word" placeholder="0x00628533" required></label><button>Decode</button></form>
+<p id="encoded">Select an assembled instruction or enter a machine word.</p><div id="bits" class="bits"></div><p id="bit-help"></p><div id="copy-actions" hidden><button id="copy-bin">Copy binary</button> <button id="copy-hex">Copy hex</button> <span id="copy-status" role="status"></span></div>
+</div>
+<div id="memory" class="tab-body" hidden>
+<form id="memory-form"><label>Start address <input id="address" value="0x20" required></label><button>Inspect</button><label>Initial word <input id="seed-value" placeholder="0x12345678"></label><button id="seed" type="button">Initialize</button></form>
+<p>Bytes are listed in increasing address order. An uninitialized byte reads as zero.</p><div class="table-wrap"><table><thead><tr><th>Address</th><th>Word (hex)</th><th>Unsigned</th><th>+0</th><th>+1</th><th>+2</th><th>+3</th></tr></thead><tbody id="memory-rows"></tbody></table></div>
+</div>
+<div id="log" class="tab-body" hidden><ol id="log-rows" reversed></ol></div>
+<div id="stats" class="tab-body" hidden><div id="stat-rows"></div></div>
+</section>
+<p class="lab-help">Keyboard shortcuts outside form fields: <kbd>S</kbd> step, <kbd>B</kbd> back, <kbd>R</kbd> run or pause. The diagram shows conceptual execution phases.</p>
+</section>
+<section id="architecture" class="wide content-section">
+<div class="section-head"><div><h2>Explore the datapath</h2></div></div>
+<div class="explorer"><div id="explore-scene" class="explore-scene"><p class="scene-loading">Loading model…</p></div><div class="explorer-controls">
+<div class="actions"><button id="explode">Explode view</button><button id="camera">Reset camera</button><button id="zoom-in" disabled aria-label="Zoom in">+</button><button id="zoom-out" disabled aria-label="Zoom out">−</button><button id="labels" aria-pressed="true">Focus label</button></div>
+<label for="component-picker">Select a component</label><select id="component-picker"></select>
+<h3 id="component-title">Program Counter</h3><p id="component-analogy" class="analogy"></p><p id="component-copy"></p><dl><dt>Input</dt><dd id="component-in"></dd><dt>Output</dt><dd id="component-out"></dd></dl>
+</div></div>
+</section>
+<section id="examples" class="wide content-section"><h2>Example programs</h2><div id="example-list" class="examples"></div></section>
+<section id="learn" class="wide content-section"><h2>Learn RISC-V by stepping</h2><div id="lessons" class="lessons"></div>
+<form id="prediction"><label for="prediction-value">Predict a0 after <code>add a0, t0, t1</code> with t0 = 7 and t1 = 5.</label>
+<div class="actions"><input id="prediction-value" type="number" required placeholder="Decimal value"><button>Check prediction</button></div>
+<p id="prediction-result" role="status"></p></form></section>
+</main>
+<footer class="wide"><strong>RVision</strong><p>Educational RV32I subset. Original toolchain by Faizan Chaudhry. <a href="./about.html">About and credits</a></p></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
